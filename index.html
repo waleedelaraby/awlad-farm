@@ -7133,15 +7133,57 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
   $('cl_pass').onkeydown = function (e) { if (e.key === 'Enter') doLogin(); };
   $('cl_user').onkeydown = function (e) { if (e.key === 'Enter') $('cl_pass').focus(); };
 
+  // ---------------- اشتراك الخدمة الشهري ----------------
+  var SUB_M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var SUB_LOCK_TXT = 'البرنامج في وضع القراءة فقط لعدم تجديد اشتراك الخدمة الشهري';
+  function subDay(d) { if (!d) return ''; var p = String(d).split('-'); return (+p[2]) + ' ' + SUB_M[(+p[1]) - 1]; }
+  async function subRefresh() {
+    try { S.sub = await rpc('sub_status', {}); } catch (e) { }
+    renderSub(); return S.sub;
+  }
+  function renderSub() {
+    var b = $('subBanner');
+    if (!b) { b = document.createElement('div'); b.id = 'subBanner'; b.style.cssText = 'position:sticky;top:0;z-index:9990;padding:9px 14px;font-size:13.5px;line-height:1.7;direction:rtl;display:none;'; document.body.insertBefore(b, document.body.firstChild); }
+    var s = S.sub, ph = s && s.phase;
+    if (!S.loggedIn || !s || ph === 'ok' || !ph) { b.style.display = 'none'; return; }
+    b.style.display = 'block';
+    if (ph === 'locked') {
+      b.style.background = '#fdecea'; b.style.borderBottom = '2px solid #c0392b'; b.style.color = '#7b1d14';
+      b.innerHTML = s.exempt ? '🔒 <b>اشتراك الخدمة متأخر</b> — البرنامج في وضع القراءة فقط لكل المستخدمين ما عدا حسابك.'
+        : '🔒 <b>' + SUB_LOCK_TXT + '.</b><br>جميع البيانات محفوظة، وتقدر تتصفحها وتطبع التقارير وتصدّر نسخة. للتجديد تواصل مع م. وليد.';
+    } else {
+      b.style.background = '#fff6d6'; b.style.borderBottom = '2px solid #e0b43c'; b.style.color = '#6b4e00';
+      b.innerHTML = '📅 <b>تذكير:</b> اشتراك الخدمة الشهري (الاستضافة السحابية + النسخ الاحتياطي + الدعم الفني) بيتجدد يوم <b>' + subDay(s.due) + '</b>. برجاء التجديد قبل يوم <b>' + subDay(s.deadline) + '</b> لضمان استمرار الإدخال والتعديل.';
+    }
+  }
+  function showSubPopup() {
+    var s = S.sub; if (!s || !s.popup) return;
+    var o = $('subPopup');
+    if (!o) {
+      o = document.createElement('div'); o.id = 'subPopup';
+      o.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:99999;display:flex;align-items:center;justify-content:center;direction:rtl;';
+      document.body.appendChild(o);
+    }
+    o.innerHTML = '<div style="background:#fff;border-radius:12px;max-width:440px;width:90%;padding:18px 20px;box-shadow:0 6px 24px rgba(0,0,0,.35);">'
+      + '<div style="color:#1e8449;font-weight:bold;font-size:16px;margin-bottom:8px;">✔ تم الحفظ بنجاح</div>'
+      + '<div style="background:#fff6d6;border-right:4px solid #e0b43c;padding:10px 12px;border-radius:6px;font-size:13.5px;line-height:1.8;color:#5a4300;">⚠️ <b>تنبيه:</b> برجاء تجديد اشتراك الخدمة الشهري قبل يوم <b>' + subDay(s.deadline) + '</b>.<br>بعد هذا التاريخ سيتحول البرنامج إلى <b>وضع القراءة فقط</b> لحين التجديد، مع بقاء جميع البيانات محفوظة.</div>'
+      + '<div style="margin-top:14px;text-align:left;"><button type="button" id="subPopupOk" class="admin-btn" style="background:#14505c;color:#fff;padding:7px 24px;border-radius:7px;">تمام</button></div></div>';
+    o.style.display = 'flex';
+    $('subPopupOk').onclick = function () { o.style.display = 'none'; };
+  }
+  window.cloudSubRefresh = subRefresh;
+
   // ---------------- بدء الجلسة ----------------
   async function startSession() {
     isDeveloperMode = S.isAdmin;
     var ab = $('tabBtn_ahwad'); if (ab) ab.style.display = S.isAdmin ? 'inline-block' : 'none';
-    var lkres = await rpc('acquire_lock', { p_session: S.session });
+    await subRefresh();
+    var lkres = (S.sub && S.sub.locked_for_me) ? { ok: false, sub_locked: true } : await rpc('acquire_lock', { p_session: S.session });
     S.hasLock = !!lkres.ok; S.holderName = lkres.holder_name || '';
     await loadServerState();
     S.loggedIn = true; S.lastAct = Date.now();
-    buildBar(); setRO(!S.hasLock); startTimers();
+    buildBar(); setRO(!S.hasLock, lkres.sub_locked ? SUB_LOCK_TXT : ''); startTimers();
+    renderSub(); clearInterval(S.t.sub); S.t.sub = setInterval(subRefresh, 30 * 60000);
     lg.style.display = 'none';
     $('cl_pass').value = '';
     try { if (window.cloudBismillah) window.cloudBismillah(); } catch (e) { }
@@ -7246,6 +7288,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
   window.cloudTryEdit = async function () {
     try {
       var r = await rpc('acquire_lock', { p_session: S.session });
+      if (r.sub_locked) { subRefresh(); setRO(true, SUB_LOCK_TXT); toast('🔒 ' + SUB_LOCK_TXT + '. للتجديد تواصل مع م. وليد.', 6000); return; }
       if (!r.ok) { S.holderName = r.holder_name || ''; setRO(true); toast('«' + S.holderName + '» لسه فاتح البرنامج.'); return; }
       S.hasLock = true; await loadServerState(); setRO(false); toast('✔ بقيت تقدر تعدّل. اتحمّلت آخر بيانات من السحابة.');
     } catch (e) { toast(isNet(e) ? 'مفيش اتصال.' : 'خطأ: ' + e.message); }
@@ -7316,12 +7359,14 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
       catch (e1) { if (e1.message === 'bad_payload' && wire !== payload) { S.noZ = true; res = await send(payload); } else throw e1; }
       if (S.importPending) { S.importPending = false; S.empty = false; S.loaded = true; }
       S.version = res.version; S.lastJson = json; S.lastCmp = cmpJson(); S.lastSavedAt = stamp(); if (S.offline) endOffline();
+      try { showSubPopup(); } catch (e2) { }
     } catch (e) { S.dirty = true; saveError(e); }
     finally { S.saving = false; updateBar(); if (S.dirty && S.hasLock && !S.offline && !S.ro) markDirty(); }
   }
   function saveError(e) {
     var m = e.message || '';
-    if (m === 'lock_lost') { S.dirty = false; enterRO('اتنقل التحرير لمستخدم تاني. آخر تعديلاتك ما اتحفظتش'); }
+    if (m === 'subscription_locked') { S.dirty = false; subRefresh(); enterRO(SUB_LOCK_TXT + '. آخر تعديلاتك ما اتحفظتش'); }
+    else if (m === 'lock_lost') { S.dirty = false; enterRO('اتنقل التحرير لمستخدم تاني. آخر تعديلاتك ما اتحفظتش'); }
     else if (m === 'version_conflict') { S.dirty = false; showBlock('⚠️ البيانات على السحابة اتغيّرت من مصدر تاني.<br>لازم تحمّل آخر نسخة (آخر تعديلاتك غير المحفوظة هتتلغي).<br><button type="button" class="admin-btn" onclick="cloudReloadState()">⟳ تحميل آخر نسخة</button>'); }
     else if (m === 'admin_only') { S.importPending = false; toast('العملية دي للأدمن فقط.'); }
     else if (m === 'bad_payload') { S.importPending = false; toast('ملف غير صالح للسحابة.'); }
