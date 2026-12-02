@@ -7360,6 +7360,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
       if (S.importPending) { S.importPending = false; S.empty = false; S.loaded = true; }
       S.version = res.version; S.lastJson = json; S.lastCmp = cmpJson(); S.lastSavedAt = stamp(); if (S.offline) endOffline();
       try { showSubPopup(); } catch (e2) { }
+      try { if (window.statementSchedule) window.statementSchedule(); } catch (e3) { }
     } catch (e) { S.dirty = true; saveError(e); }
     finally { S.saving = false; updateBar(); if (S.dirty && S.hasLock && !S.offline && !S.ro) markDirty(); }
   }
@@ -8136,5 +8137,177 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
 
 (function () { var _d = window.deleteMonthAdmin; if (typeof _d !== 'function') return; window.deleteMonthAdmin = function () { var n = Object.keys(monthsArchive).length; _d.apply(this, arguments); if (Object.keys(monthsArchive).length !== n) { try { if (window._cloud) window._cloud.saveNow(); } catch (e) { } } }; })();
 </script>
+
+<script>
+/* ===== بيان المستحقات اليومي (صورتين) — بيترسم بعد كل حفظ ويترفع للسحابة، والسحابة تبعته 11:30 مساءً ===== */
+(function () {
+  var SKIP_OWNERS = ['بدون', 'حامد', 'الاخوة', 'الله'], SKIP_OWNER_PARTS = ['نشأت', 'نشات', 'حبيب', 'فرحات'], SKIP_FEED = ['مخزن العلف', 'نسيم حامد1'];
+  var W = 820, SC = 1.6, Q = 0.86;
+  function C() { return window._cloud; }
+  function E(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function f(v) { return Math.round(Number(v) || 0).toLocaleString('en-US'); }
+  function cell(v) { var n = Number(v) || 0; return '<td class="n' + (n < 0 ? ' neg' : '') + '">' + f(n) + '</td>'; }
+  function lastMonth() { var ms = Object.keys(monthsArchive || {}); return ms.length ? ms[ms.length - 1] : currentMonthName; }
+  function feedTypes() {
+    var t = {};
+    function add(dd) { Object.keys(dd || {}).forEach(function (d) { ((dd[d] || {}).feed || []).forEach(function (r) { if (r && r.merchant && String(r.qty || '').trim()) { var ty = String(r.type || '').trim(); (t[r.merchant] = t[r.merchant] || {})[ty] = 1; } }); }); }
+    Object.keys(monthsArchive || {}).forEach(function (m) { if (m !== currentMonthName) add(monthsArchive[m].daysData); });
+    add(daysData);
+    return t;
+  }
+  function typeLabel(types, name) {
+    var s = types[name] ? Object.keys(types[name]).filter(Boolean) : [];
+    var ord = ['شبار', 'باساريا', 'باسريا'];
+    s.sort(function (a, b) { var ia = ord.indexOf(a), ib = ord.indexOf(b); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib); });
+    return s.length ? s.join('/') : 'شر';
+  }
+  async function fetchWorkers() {
+    var c = C(); if (!c || !c.S) return null;
+    try {
+      if (c.ensureTok) await c.ensureTok();
+      var r = await fetch(c.CFG.url + '/functions/v1/wages-balances', { method: 'POST', headers: { apikey: c.CFG.key, Authorization: 'Bearer ' + c.S.token, 'Content-Type': 'application/json' }, body: '{}' });
+      if (!r.ok) return null; var j = await r.json(); return j.workers || null;
+    } catch (e) { return null; }
+  }
+  function stamp() { var p = {}; new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', weekday: 'long', year: 'numeric', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date()).forEach(function (x) { p[x.type] = x.value; }); return p.day + '/' + p.month + '/' + p.year + ' · ' + p.hour + ':' + p.minute; }
+
+  var CSS = '*{box-sizing:border-box}body{margin:0;background:#f2f5f6;font-family:Cairo,"Segoe UI",Tahoma,Arial,sans-serif;direction:rtl;color:#1c2833;width:' + W + 'px;padding:16px}' +
+    '.top{background:#14505c;color:#fff;border-radius:12px;padding:13px 18px;display:flex;justify-content:space-between;align-items:center}.top h1{font-size:21px;margin:0}.top small{opacity:.9;font-size:12.5px}' +
+    '.kpis{display:flex;gap:10px;margin:12px 0}.k{flex:1;background:#fff;border-radius:10px;padding:9px 10px;border-top:4px solid}.k span{font-size:11.5px;color:#566573;display:block}.k b{display:block;font-size:23px;margin-top:2px;direction:ltr;text-align:right}' +
+    '.grid{display:flex;gap:12px;align-items:flex-start}.grid>div{flex:1;min-width:0}' +
+    '.card{background:#fff;border-radius:10px;overflow:hidden;margin-bottom:12px;border:1px solid #e3e8ea}.ch{color:#fff;font-weight:700;padding:7px 12px;font-size:14px}' +
+    'table{width:100%;border-collapse:collapse;font-size:13.5px}th{background:#f4f6f7;color:#566573;font-weight:700;padding:5px 9px;text-align:right}' +
+    'td{padding:6px 9px;border-top:1px solid #eef1f2}th:last-child{text-align:left}' +
+    'td.n{font-size:16px;font-weight:700;color:#0b1a26;direction:ltr;unicode-bidi:isolate;text-align:right}td.n:last-child{text-align:left}td.n.neg{color:#c0392b}' +
+    'tr.tot td{font-weight:700;border-top:2px solid #ccd1d1;font-size:15px}.note{font-size:11px;color:#7f8c8d;padding:4px 10px 7px}.foot{text-align:center;font-size:11px;color:#7f8c8d}.empty{padding:10px;color:#7f8c8d;font-size:12.5px}';
+
+  function card(title, color, head, rows, total, note) {
+    var h = '<div class="card"><div class="ch" style="background:' + color + '">' + title + '</div>';
+    if (!rows.length) return h + '<div class="empty">لا يوجد.</div></div>';
+    h += '<table><tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>' + rows.join('');
+    if (total) h += '<tr class="tot" style="background:' + color + '18">' + total + '</tr>';
+    return h + '</table>' + (note ? '<div class="note">' + note + '</div>' : '') + '</div>';
+  }
+  function page(title, inner, when) {
+    return '<!doctype html><html dir="rtl"><head><meta charset="utf-8"><style>' + CSS + '</style></head><body>' +
+      '<div class="top"><div><h1>📋 ' + title + '</h1><small>ما لنا وما علينا · ' + E(when) + '</small></div><div style="font-size:28px">🐟</div></div>' + inner +
+      '<div class="foot">تقرير آلي من برنامج أولاد حامد · يُرسل يومياً 11:30 مساءً</div></body></html>';
+  }
+
+  window.buildStatementHtml = async function () {
+    var T = computeTotals(), P = computeAllPondsMonthlySummary(), types = feedTypes(), workers = await fetchWorkers(), when = stamp();
+    var sum = function (l) { return l.reduce(function (a, x) { return a + x.value; }, 0); };
+    var ow = T.owedList.slice().sort(function (a, b) { return b.value - a.value; });
+    var fe = T.feedList.filter(function (x) { return SKIP_FEED.indexOf(x.label) < 0; });
+    var we = fe.filter(function (x) { return x.value > 0; }).sort(function (a, b) { return b.value - a.value; }).map(function (x) { return { l: x.label, t: typeLabel(types, x.label), v: x.value }; })
+      .concat(T.fryList.filter(function (x) { return x.value > 0; }).map(function (x) { return { l: x.label, t: 'زريعة', v: x.value }; }))
+      .concat(T.compList.filter(function (x) { return x.value > 0; }).map(function (x) { return { l: x.label, t: 'علف مصنع (شركة)', v: x.value }; }));
+    var weTot = we.reduce(function (a, x) { return a + x.v; }, 0);
+    var adv = fe.filter(function (x) { return x.value < 0; }).sort(function (a, b) { return a.value - b.value; });
+    var fu = T.funders.filter(function (x) { return Math.abs(x.value) > 0.5; }).sort(function (a, b) { return b.value - a.value; });
+    var po = [];
+    POND_GROUPS.forEach(function (g) { g.ponds.forEach(function (p) { var s = P[p.name] || {}, o = String(s.owner || p.owner || '').trim();
+      if (!o || SKIP_OWNERS.indexOf(o) >= 0 || SKIP_OWNER_PARTS.some(function (k) { return o.indexOf(k) >= 0; })) return;
+      po.push({ n: p.name, o: o, paid: Math.round(Number(s.totPaidFromStart) || 0), exp: Math.round(Number(s.totAllExpWithFry) || 0) }); }); });
+
+    var kpis = '<div class="kpis">' +
+      '<div class="k" style="border-color:#145a32"><span>💰 رصيد الخزنة</span><b>' + f(T.cash) + '</b></div>' +
+      '<div class="k" style="border-color:#117a65"><span>➕ ما لنا عند تجار السمك</span><b style="color:#117a65">' + f(sum(ow)) + '</b></div>' +
+      '<div class="k" style="border-color:#c0392b"><span>➖ ما علينا للتجار</span><b style="color:#c0392b">' + f(weTot) + '</b></div>' +
+      '<div class="k" style="border-color:#1f618d"><span>🤝 فلوس الممولين</span><b style="color:#1f618d">' + f(sum(fu)) + '</b></div></div>';
+    var p1 = kpis + '<div class="grid"><div>' +
+      card('➕ ما لنا عند تجار السمك', '#117a65', ['التاجر', 'المبلغ'], ow.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(x.value) + '</tr>'; }), '<td>الإجمالي</td>' + cell(sum(ow))) +
+      card('↩️ مدفوع مقدّم لتجار الشر (لينا عندهم)', '#7d6608', ['التاجر', 'المبلغ'], adv.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(-x.value) + '</tr>'; }), '<td>الإجمالي</td>' + cell(-sum(adv))) +
+      '</div><div>' +
+      card('➖ ما علينا لتجار الشر والعلف والزريعة', '#c0392b', ['التاجر', 'النوع', 'المبلغ'], we.map(function (x) { return '<tr><td>' + E(x.l) + '</td><td>' + E(x.t) + '</td>' + cell(x.v) + '</tr>'; }), '<td>الإجمالي</td><td></td>' + cell(weTot)) +
+      '</div></div>';
+    var wRows = workers ? workers.map(function (w) { return '<tr><td>' + E(w.name) + '</td>' + cell(w.closing) + '</tr>'; }) : [];
+    var wTot = workers ? workers.reduce(function (a, w) { var n = Number(w.closing) || 0; return a + (n > 0 ? n : 0); }, 0) : 0;
+    var wCard = workers ? card('👷 العمال — المتبقي لهم', '#6c3483', ['العامل', 'المتبقي'], wRows, '<td>الإجمالي المستحق</td>' + cell(wTot), 'شامل مرتب الشهر الحالي · الأحمر = عليه سلف')
+      : '<div class="card"><div class="ch" style="background:#6c3483">👷 العمال — المتبقي لهم</div><div class="empty">تعذّر جلب بيانات العمال من تطبيق المرتبات.</div></div>';
+    var p2 = '<div class="grid"><div>' +
+      card('🤝 الممولين', '#1f618d', ['الممول', 'الرصيد'], fu.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(x.value) + '</tr>'; }), '<td>الإجمالي</td>' + cell(sum(fu))) +
+      card('👨‍👩‍👦 رصيد الإخوة والحاج حامد', '#2e4053', ['الاسم', 'الرصيد'], T.hamed.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(x.value) + '</tr>'; })) +
+      '</div><div>' + wCard + '</div></div>' +
+      card('🏊 أحواض لها أصحاب — المدفوع مقابل الصارف', '#0f4c5c', ['الحوض', 'صاحب الحوض', 'دفع', 'صارف', 'الفرق'],
+        po.map(function (p) { return '<tr><td>' + E(p.n) + '</td><td>' + E(p.o) + '</td>' + cell(p.paid) + cell(p.exp) + cell(p.paid - p.exp) + '</tr>'; }),
+        '<td>الإجمالي</td><td></td>' + cell(po.reduce(function (a, p) { return a + p.paid; }, 0)) + cell(po.reduce(function (a, p) { return a + p.exp; }, 0)) + cell(po.reduce(function (a, p) { return a + p.paid - p.exp; }, 0)),
+        'الفرق السالب (بالأحمر) = الحوض صارف أكتر من اللي صاحبه دفعه');
+    return { pages: [page('بيان المستحقات — أولاد حامد (1/2)', p1, when), page('بيان المستحقات — أولاد حامد (2/2)', p2, when)], meta: { cash: T.cash, owed: sum(ow), weOwe: weTot, funders: sum(fu), workersOk: !!workers, ponds: po.length } };
+  };
+
+  async function htmlToJpeg(html) {
+    var fr = document.createElement('iframe');
+    fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;height:50px;border:0;visibility:hidden';
+    document.body.appendChild(fr);
+    try {
+      var d = fr.contentDocument; d.open(); d.write(html); d.close();
+      await new Promise(function (r) { setTimeout(r, 200); });
+      var hgt = Math.ceil(d.documentElement.scrollHeight), css = d.querySelector('style').textContent.replace(/&/g, '&amp;');
+      var inner = new XMLSerializer().serializeToString(d.body);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + hgt + '"><foreignObject x="0" y="0" width="' + W + '" height="' + hgt + '">' +
+        '<div xmlns="http://www.w3.org/1999/xhtml" style="width:' + W + 'px;height:' + hgt + 'px;overflow:hidden;background:#f2f5f6"><style>' + css + '</style>' + inner + '</div></foreignObject></svg>';
+      var img = new Image(); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      await new Promise(function (res, rej) { img.onload = res; img.onerror = function () { rej(new Error('render_failed')); }; });
+      var cv = document.createElement('canvas'); cv.width = Math.round(W * SC); cv.height = Math.round(hgt * SC);
+      var cx = cv.getContext('2d'); cx.fillStyle = '#f2f5f6'; cx.fillRect(0, 0, cv.width, cv.height); cx.drawImage(img, 0, 0, cv.width, cv.height);
+      return cv.toDataURL('image/jpeg', Q).split(',')[1];
+    } finally { fr.remove(); }
+  }
+  window.statementRender = async function () { var b = await window.buildStatementHtml(); return { imgs: [await htmlToJpeg(b.pages[0]), await htmlToJpeg(b.pages[1])], meta: b.meta }; };
+
+  var busy = false, again = false, timer = null;
+  async function push(force) {
+    var c = C(); if (!c) return null; var S = c.S;
+    if (!S.loggedIn || !S.hasLock || S.ro || S.offline) { if (force) throw new Error('لازم تكون ماسك التحرير'); return null; }
+    if (currentMonthName !== lastMonth()) { if (force) throw new Error('افتح آخر شهر الأول'); return null; }
+    if (busy) { again = true; return null; }
+    busy = true;
+    try {
+      var r = await window.statementRender();
+      var res = await c.rpc('statement_put', { p_session: S.session, p_img1: r.imgs[0], p_img2: r.imgs[1], p_meta: r.meta });
+      return res;
+    } finally { busy = false; if (again) { again = false; schedule(); } }
+  }
+  function schedule() { clearTimeout(timer); timer = setTimeout(function () { push(false).catch(function (e) { try { console.warn('statement push failed', e.message); } catch (x) { } }); }, 4000); }
+  window.statementSchedule = schedule;
+  window.statementPushNow = function () { return push(true); };
+
+  // ---------- لوحة الأدمن ----------
+  var origOpen = window.cloudAdminOpen;
+  window.cloudAdminOpen = async function () {
+    await origOpen.apply(this, arguments);
+    var o = document.getElementById('cloudAdmin'), cp = o && o.querySelector('.cp'); if (!cp || cp.querySelector('#stSec')) return;
+    var sec = document.createElement('div'); sec.id = 'stSec'; cp.appendChild(sec); stRender();
+  };
+  async function stRender() {
+    var sec = document.getElementById('stSec'); if (!sec) return;
+    var info = null; try { info = await C().rpc('statement_info'); } catch (e) { }
+    var fmt = function (t) { return t ? new Date(t).toLocaleString('en-GB') : '-'; };
+    sec.innerHTML = '<h4>📊 بيان المستحقات (صورتين — 11:30 مساءً)</h4><div style="padding:0 12px 14px;line-height:2;">' +
+      'آخر بيان مرفوع: <b>' + (info && info.made_at ? fmt(info.made_at) + ' — ' + E(info.made_by || '') + ' (' + info.kb + ' KB)' : 'لسه') + '</b> · آخر إرسال: <b>' + E((info && info.last_sent) || '-') + '</b><br>' +
+      '<button type="button" class="admin-btn" onclick="stPush()">⬆️ إنشاء ورفع البيان الآن</button> ' +
+      '<button type="button" class="admin-btn" style="background:#1e8449;" onclick="stTest()">📤 إرسال تجربة للجروب</button> ' +
+      '<button type="button" class="admin-btn" style="background:#566573;" onclick="stPreview()">👁️ معاينة</button>' +
+      '<div style="font-size:12px;color:#566573;">البيان بيتعمل لوحده بعد كل 💾 حفظ، وبيتكتب فوق القديم (مساحة ثابتة).</div></div>';
+  }
+  window.stPush = async function () { try { var r = await window.statementPushNow(); toast('✔ اترفع البيان' + (r && r.kb ? ' (' + r.kb + ' KB)' : '')); stRender(); } catch (e) { toast('خطأ: ' + e.message, 5000); } };
+  window.stTest = async function () {
+    try {
+      var c = C(); if (c.ensureTok) await c.ensureTok();
+      var r = await fetch(c.CFG.url + '/functions/v1/send-statement', { method: 'POST', headers: { apikey: c.CFG.key, Authorization: 'Bearer ' + c.S.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'manual' }) });
+      var j = await r.json(); toast(j.ok ? '✔ اتبعت للجروب' : ('خطأ: ' + (j.error || (j.hadFile === false ? 'مفيش بيان مرفوع — اضغط إنشاء ورفع الأول' : JSON.stringify(j.out)))), 6000); stRender();
+    } catch (e) { toast('خطأ: ' + e.message, 5000); }
+  };
+  window.stPreview = async function () {
+    try {
+      var r = await window.statementRender(), w = window.open('', '_blank');
+      if (!w) { toast('المتصفح منع فتح نافذة جديدة', 4000); return; }
+      w.document.write('<title>معاينة البيان</title><body style="margin:0;background:#ddd;text-align:center">' + r.imgs.map(function (b) { return '<img style="max-width:100%;display:block;margin:8px auto" src="data:image/jpeg;base64,' + b + '">'; }).join('') + '</body>');
+    } catch (e) { toast('خطأ: ' + e.message, 5000); }
+  };
+})();
+</script>
+
 </body>
 </html>
