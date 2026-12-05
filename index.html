@@ -8142,7 +8142,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
 /* ===== بيان المستحقات اليومي (صورتين) — بيترسم بعد كل حفظ ويترفع للسحابة، والسحابة تبعته 11:30 مساءً ===== */
 (function () {
   var SKIP_OWNERS = ['بدون', 'حامد', 'الاخوة', 'الله'], SKIP_OWNER_PARTS = ['نشأت', 'نشات', 'حبيب', 'فرحات'], SKIP_FEED = ['مخزن العلف', 'نسيم حامد1'];
-  var W = 820, SC = 1.6, Q = 0.86;
+  var W0 = 820, W = W0, SC = 1.6, Q = 0.86;
   function C() { return window._cloud; }
   function E(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function f(v) { return Math.round(Number(v) || 0).toLocaleString('en-US'); }
@@ -8235,8 +8235,30 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
         'الفرق السالب (بالأحمر) = الحوض صارف أكتر من اللي صاحبه دفعه');
     return { pages: [page('بيان المستحقات — أولاد حامد (1/2)', p1, when), page('بيان المستحقات — أولاد حامد (2/2)', p2, when)], meta: { cash: T.cash, owed: sum(ow), weOwe: weTot, funders: sum(fu), workersOk: !!workers, ponds: po.length } };
   };
+  // ---------- «مستحقات التجار» (صورة واحدة للجروب الكبير): اللي علينا للتجار + المدفوع مقدّم بس ----------
+  window.buildTradersHtml = function () {
+    var T = computeTotals(), types = feedTypes(), when = stamp();
+    var fe = T.feedList.filter(function (x) { return SKIP_FEED.indexOf(x.label) < 0; });
+    var we = fe.filter(function (x) { return x.value > 0; }).sort(function (a, b) { return b.value - a.value; }).map(function (x) { return { l: x.label, t: typeLabel(types, x.label), v: x.value }; })
+      .concat(T.fryList.filter(function (x) { return x.value > 0; }).map(function (x) { return { l: x.label, t: 'زريعة', v: x.value }; }))
+      .concat(T.compList.filter(function (x) { return x.value > 0; }).map(function (x) { return { l: x.label, t: 'علف مصنع (شركة)', v: x.value }; }));
+    var weTot = we.reduce(function (a, x) { return a + x.v; }, 0);
+    var adv = fe.filter(function (x) { return x.value < 0; }).sort(function (a, b) { return a.value - b.value; });
+    var advTot = -adv.reduce(function (a, x) { return a + x.value; }, 0);
+    var kpis = '<div class="kpis">' +
+      '<div class="k" style="border-color:#c0392b"><span>➖ إجمالي اللي علينا للتجار</span><b style="color:#c0392b">' + f(weTot) + '</b></div>' +
+      '<div class="k" style="border-color:#7d6608"><span>↩️ إجمالي المدفوع مقدّم</span><b style="color:#7d6608">' + f(advTot) + '</b></div>' +
+      '<div class="k" style="border-color:#2e4053"><span>⚖️ الصافي (علينا − مقدّم)</span><b>' + f(weTot - advTot) + '</b></div></div>';
+    var inner = kpis +
+      card('➖ ما علينا لتجار الشر والعلف والزريعة', '#c0392b', ['التاجر', 'النوع', 'المبلغ'], we.map(function (x) { return '<tr><td>' + E(x.l) + '</td><td>' + E(x.t) + '</td>' + cell(x.v) + '</tr>'; }), '<td>الإجمالي</td><td></td>' + cell(weTot)) +
+      card('↩️ مدفوع مقدّم لتجار الشر (لينا عندهم)', '#7d6608', ['التاجر', 'النوع', 'المبلغ'], adv.map(function (x) { return '<tr><td>' + E(x.label) + '</td><td>' + E(typeLabel(types, x.label)) + '</td>' + cell(-x.value) + '</tr>'; }), '<td>الإجمالي</td><td></td>' + cell(advTot));
+    var html = page('مستحقات التجار — أولاد حامد', inner, when).replace('<small>ما لنا وما علينا · ', '<small>اللي علينا للتجار والمدفوع مقدّم · ').replace('يُرسل يومياً 11:30 مساءً', 'يُرسل يومياً بعد التقرير اليومي').replace('width:' + W0 + 'px;padding', 'width:660px;padding');
+    return { html: html, meta: { weOwe: weTot, advance: advTot } };
+  };
+  window.tradersRender = async function () { var b = window.buildTradersHtml(); return { img: await htmlToJpeg(b.html, 660), meta: b.meta }; };
 
-  async function htmlToJpeg(html) {
+  async function htmlToJpeg(html, ww) {
+    var W = ww || W0;
     var fr = document.createElement('iframe');
     fr.style.cssText = 'position:fixed;left:-10000px;top:0;width:' + W + 'px;height:50px;border:0;visibility:hidden';
     document.body.appendChild(fr);
@@ -8266,6 +8288,8 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     try {
       var r = await window.statementRender();
       var res = await c.rpc('statement_put', { p_session: S.session, p_img1: r.imgs[0], p_img2: r.imgs[1], p_meta: r.meta });
+      try { var t = await window.tradersRender(); var rt = await c.rpc('traders_put', { p_session: S.session, p_img: t.img, p_meta: t.meta }); res.tkb = rt && rt.kb; }
+      catch (et) { if (force) throw et; try { console.warn('traders push failed', et.message); } catch (x) { } }
       return res;
     } finally { busy = false; if (again) { again = false; schedule(); } }
   }
@@ -8286,22 +8310,24 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     var fmt = function (t) { return t ? new Date(t).toLocaleString('en-GB') : '-'; };
     sec.innerHTML = '<h4>📊 بيان المستحقات (صورتين — 11:30 مساءً)</h4><div style="padding:0 12px 14px;line-height:2;">' +
       'آخر بيان مرفوع: <b>' + (info && info.made_at ? fmt(info.made_at) + ' — ' + E(info.made_by || '') + ' (' + info.kb + ' KB)' : 'لسه') + '</b> · آخر إرسال: <b>' + E((info && info.last_sent) || '-') + '</b><br>' +
+      '🧾 مستحقات التجار: <b>' + (info && info.t_made_at ? fmt(info.t_made_at) + ' (' + info.t_kb + ' KB)' : 'لسه') + '</b> · آخر إرسال: <b>' + E((info && info.t_last_sent) || '-') + '</b><br>' +
       '<button type="button" class="admin-btn" onclick="stPush()">⬆️ إنشاء ورفع البيان الآن</button> ' +
       '<button type="button" class="admin-btn" style="background:#1e8449;" onclick="stTest()">📤 إرسال تجربة للجروب</button> ' +
-      '<button type="button" class="admin-btn" style="background:#566573;" onclick="stPreview()">👁️ معاينة</button>' +
+      '<button type="button" class="admin-btn" style="background:#566573;" onclick="stPreview()">👁️ معاينة</button> ' +
+      '<button type="button" class="admin-btn" style="background:#7d6608;" onclick="stTest(\'send-traders\')">📤 تجربة مستحقات التجار</button>' +
       '<div style="font-size:12px;color:#566573;">البيان بيتعمل لوحده بعد كل 💾 حفظ، وبيتكتب فوق القديم (مساحة ثابتة).</div></div>';
   }
-  window.stPush = async function () { try { var r = await window.statementPushNow(); toast('✔ اترفع البيان' + (r && r.kb ? ' (' + r.kb + ' KB)' : '')); stRender(); } catch (e) { toast('خطأ: ' + e.message, 5000); } };
-  window.stTest = async function () {
+  window.stPush = async function () { try { var r = await window.statementPushNow(); toast('✔ اترفع البيان' + (r && r.kb ? ' (' + r.kb + ' KB)' : '') + (r && r.tkb ? ' + مستحقات التجار (' + r.tkb + ' KB)' : '')); stRender(); } catch (e) { toast('خطأ: ' + e.message, 5000); } };
+  window.stTest = async function (fn) {
     try {
       var c = C(); if (c.ensureTok) await c.ensureTok();
-      var r = await fetch(c.CFG.url + '/functions/v1/send-statement', { method: 'POST', headers: { apikey: c.CFG.key, Authorization: 'Bearer ' + c.S.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'manual' }) });
+      var r = await fetch(c.CFG.url + '/functions/v1/' + (fn || 'send-statement'), { method: 'POST', headers: { apikey: c.CFG.key, Authorization: 'Bearer ' + c.S.token, 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'manual' }) });
       var j = await r.json(); toast(j.ok ? '✔ اتبعت للجروب' : ('خطأ: ' + (j.error || (j.hadFile === false ? 'مفيش بيان مرفوع — اضغط إنشاء ورفع الأول' : JSON.stringify(j.out)))), 6000); stRender();
     } catch (e) { toast('خطأ: ' + e.message, 5000); }
   };
   window.stPreview = async function () {
     try {
-      var r = await window.statementRender(), w = window.open('', '_blank');
+      var r = await window.statementRender(), tr = await window.tradersRender(), w = window.open('', '_blank'); r.imgs.push(tr.img);
       if (!w) { toast('المتصفح منع فتح نافذة جديدة', 4000); return; }
       w.document.write('<title>معاينة البيان</title><body style="margin:0;background:#ddd;text-align:center">' + r.imgs.map(function (b) { return '<img style="max-width:100%;display:block;margin:8px auto" src="data:image/jpeg;base64,' + b + '">'; }).join('') + '</body>');
     } catch (e) { toast('خطأ: ' + e.message, 5000); }
