@@ -7360,6 +7360,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
       if (S.importPending) { S.importPending = false; S.empty = false; S.loaded = true; }
       S.version = res.version; S.lastJson = json; S.lastCmp = cmpJson(); S.lastSavedAt = stamp(); if (S.offline) endOffline();
       try { showSubPopup(); } catch (e2) { }
+      try { if (window.reportAfterSave) window.reportAfterSave(); } catch (e4) { }
       try { if (window.statementSchedule) window.statementSchedule(); } catch (e3) { }
     } catch (e) { S.dirty = true; saveError(e); }
     finally { S.saving = false; updateBar(); if (S.dirty && S.hasLock && !S.offline && !S.ro) markDirty(); }
@@ -7825,6 +7826,23 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     } catch (e) { failN++; if (failN === 1 || failN % 10 === 0) { try { console.warn('report push failed', e.message); } catch (x) { } } }
     finally { busy = false; }
   }, 45000);
+
+  // رفع تقرير النهارده فوراً بعد كل حفظ ناجح (مش مستني المنبّه)، مع إعادة المحاولة لو النت فصل
+  var aTimer = null, aTry = 0;
+  async function afterSave() {
+    var c = C(); if (!c) return; var S = c.S;
+    if (!S.loggedIn || !S.hasLock || S.ro || S.offline) return;
+    if (busy || S.saving) { aTimer = setTimeout(afterSave, 3000); return; }
+    var day = dayForDate(cairoToday()); if (!day) return;
+    busy = true; var v = S.version;
+    try { await pushReport('daily', day); lastV = v; aTry = 0; }
+    catch (e) {
+      aTry++; try { console.warn('report push after save failed', e.message); } catch (x) { }
+      if (aTry < 4) aTimer = setTimeout(afterSave, 20000 * aTry);
+    }
+    finally { busy = false; }
+  }
+  window.reportAfterSave = function () { clearTimeout(aTimer); aTry = 0; aTimer = setTimeout(afterSave, 1500); };
 
   // ---------- لوحة الأدمن ----------
   var origOpen = window.cloudAdminOpen;
