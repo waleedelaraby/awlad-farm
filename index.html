@@ -8196,7 +8196,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     '.card{background:#fff;border-radius:10px;overflow:hidden;margin-bottom:12px;border:1px solid #e3e8ea}.ch{color:#fff;font-weight:700;padding:7px 12px;font-size:14px}' +
     'table{width:100%;border-collapse:collapse;font-size:13.5px}th{background:#f4f6f7;color:#566573;font-weight:700;padding:5px 9px;text-align:right}' +
     'td{padding:6px 9px;border-top:1px solid #eef1f2}th:last-child{text-align:left}' +
-    'td.n{font-size:16px;font-weight:700;color:#0b1a26;direction:ltr;unicode-bidi:isolate;text-align:right}td.n:last-child{text-align:left}td.n.neg{color:#c0392b}' +
+    'td.n{font-size:16px;font-weight:700;color:#0b1a26;direction:ltr;unicode-bidi:isolate;text-align:right}td.n:last-child{text-align:left}td.n.neg{color:#c0392b}td.n.pos{color:#1e8449}' +
     'tr.tot td{font-weight:700;border-top:2px solid #ccd1d1;font-size:15px}.note{font-size:11px;color:#7f8c8d;padding:4px 10px 7px}.foot{text-align:center;font-size:11px;color:#7f8c8d}.empty{padding:10px;color:#7f8c8d;font-size:12.5px}';
 
   function card(title, color, head, rows, total, note) {
@@ -8226,7 +8226,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     var po = [];
     POND_GROUPS.forEach(function (g) { g.ponds.forEach(function (p) { var s = P[p.name] || {}, o = String(s.owner || p.owner || '').trim();
       if (!o || SKIP_OWNERS.indexOf(o) >= 0 || SKIP_OWNER_PARTS.some(function (k) { return o.indexOf(k) >= 0; })) return;
-      po.push({ n: p.name, o: o, paid: Math.round(Number(s.totPaidFromStart) || 0), exp: Math.round(Number(s.totAllExpWithFry) || 0) }); }); });
+      po.push({ n: p.name, o: o, paid: Math.round(Number(s.totPaidFromStart) || 0), sales: Math.round(Number(s.totSalesValFromStart) || 0), exp: Math.round(Number(s.totAllExpWithFry) || 0) }); }); });
 
     var kpis = '<div class="kpis">' +
       '<div class="k" style="border-color:#145a32"><span>💰 رصيد الخزنة</span><b>' + f(T.cash) + '</b></div>' +
@@ -8247,10 +8247,9 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
       card('🤝 الممولين', '#1f618d', ['الممول', 'الرصيد'], fu.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(x.value) + '</tr>'; }), '<td>الإجمالي</td>' + cell(sum(fu))) +
       card('👨‍👩‍👦 رصيد الإخوة والحاج حامد', '#2e4053', ['الاسم', 'الرصيد'], T.hamed.map(function (x) { return '<tr><td>' + E(x.label) + '</td>' + cell(x.value) + '</tr>'; })) +
       '</div><div>' + wCard + '</div></div>' +
-      card('🏊 أحواض لها أصحاب — المدفوع مقابل الصارف', '#0f4c5c', ['الحوض', 'صاحب الحوض', 'دفع', 'صارف', 'الفرق'],
-        po.map(function (p) { return '<tr><td>' + E(p.n) + '</td><td>' + E(p.o) + '</td>' + cell(p.paid) + cell(p.exp) + cell(p.paid - p.exp) + '</tr>'; }),
-        '<td>الإجمالي</td><td></td>' + cell(po.reduce(function (a, p) { return a + p.paid; }, 0)) + cell(po.reduce(function (a, p) { return a + p.exp; }, 0)) + cell(po.reduce(function (a, p) { return a + p.paid - p.exp; }, 0)),
-        'الفرق السالب (بالأحمر) = الحوض صارف أكتر من اللي صاحبه دفعه');
+      card('🏊 أحواض لها أصحاب — دفع + مبيعات مقابل الصارف', '#0f4c5c', ['الحوض', 'صاحب الحوض', 'دفع', 'مبيعات', 'صارف', 'الصافي'],
+        po.map(function (p) { var net = p.paid + p.sales - p.exp; return '<tr><td>' + E(p.n) + '</td><td>' + E(p.o) + '</td>' + cell(p.paid) + cell(p.sales) + cell(p.exp) + cell(net).replace('class="n"', 'class="n pos"') + '</tr>'; }),
+        '', 'الصافي = دفع + مبيعات − صارف · 🟢 موجب = الحوض غطّى مصاريفه وزيادة · 🔴 سالب = لسه عليه');
     return { pages: [page('بيان المستحقات — أولاد حامد (1/2)', p1, when), page('بيان المستحقات — أولاد حامد (2/2)', p2, when)], meta: { cash: T.cash, owed: sum(ow), weOwe: weTot, funders: sum(fu), workersOk: !!workers, ponds: po.length } };
   };
   // ---------- «مستحقات التجار» (صورة واحدة للجروب الكبير): اللي علينا للتجار + المدفوع مقدّم بس ----------
