@@ -8643,6 +8643,18 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     var v = document.createElement('div'); v.id = 'view_feed_mobile'; v.className = 'view-section no-print'; v.innerHTML = '<div id="fm_body"></div>';
     var dv = $('view_daily'); dv.parentNode.insertBefore(v, dv.nextSibling);
     var _sw = switchMainView; switchMainView = function (n) { var r = _sw.apply(this, arguments); if (n === 'feed_mobile' && currentMainView === n) { render(); if (innerWidth < 700) toTop(); pull(true); } return r; };
+    // تذكير بس: بدء شهر جديد وفيه تأكيل من الشهر اللي بيخلص لسه ما اتنقلش. مبيمنعش حاجة
+    var _ro = startNewMonthRollover; startNewMonthRollover = function () {
+      try {
+        var nm = ($('adm_new_month_name') || {}).value || '', by = {}, ks;
+        if (nm.trim() && nm !== '__sim__' && !monthsArchive[nm.trim()]) {
+          waiting().forEach(function (x) { if (monthFor(x.fdate) === currentMonthName) (by[x.fdate] = by[x.fdate] || []).push(x.grp.replace(/^مجموعة\s+/, '')); });
+          ks = Object.keys(by).sort();
+          if (ks.length) alert('📥 تذكير: فيه تأكيل من ' + currentMonthName + ' لسه ما اتنقلش:\n\n' + ks.map(function (d) { return '• ' + dt(d) + ': ' + by[d].join('، '); }).join('\n') + '\n\nتقدر تكمّل بدء الشهر عادي، وتنقلهم بعدين من تاب «تأكيل الموبايل».');
+        }
+      } catch (e) { console.warn('feed month', e); }
+      return _ro.apply(this, arguments);
+    };
     var _sm = switchMonth; switchMonth = function () { var r = _sm.apply(this, arguments); if (currentMainView === 'feed_mobile') { renderMonthSelector(); render(); } return r; };
     v.addEventListener('click', function (e) {
       var t = e.target.closest('[data-fm]'); if (!t || t.disabled) return; var a = t.dataset.fm, k = t.dataset.k;
