@@ -5612,9 +5612,11 @@ function renderReportsTab() {
     return true;
   }
   document.addEventListener('keydown', function (e) {
-    var k = e.key;
+    var k = e.key, ent = (k === 'Enter');
+    // الإنتر في اليومية = السهم اللي تحت، و Shift+Enter = السهم اللي فوق
+    if (ent) { if (!e.target || !e.target.closest || !e.target.closest('#view_daily') || e.repeat) return; k = e.shiftKey ? 'ArrowUp' : 'ArrowDown'; }
     if (k !== 'ArrowUp' && k !== 'ArrowDown' && k !== 'ArrowLeft' && k !== 'ArrowRight') return;
-    if (e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.defaultPrevented || e.isComposing) return;
+    if (e.ctrlKey || e.altKey || e.metaKey || (e.shiftKey && !ent) || e.defaultPrevented || e.isComposing) return;
     var el = e.target;
     if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'SELECT')) return;
     if (el.type === 'range' || el.type === 'checkbox' || el.type === 'radio') return;
