@@ -884,7 +884,7 @@ function verifyInternalAction(msg) {
             <span>🧮 كالكوليتور حساب أرباح وتصفية حوض معين <small class="no-print" style="font-weight:normal;">(علّم على اللي يظهر في الطباعة)</small></span>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <select id="spec_calc_pond" class="month-select ro-ok" style="background:#fff;color:#000;" onchange="updateSpecialPondCalc()"></select>
-              <select id="spcalc_to" class="month-select ro-ok no-print" title="الورقة رايحة لمين؟" style="background:#fff;color:#000;" onchange="pondCalcTo()"><option value="">الورقة: عامة (من غير اسم)</option><option value="محمد علاء">الورقة: لمحمد علاء</option></select>
+              <select id="spcalc_to" class="month-select ro-ok no-print" title="الورقة رايحة لمين؟" style="background:#fff;color:#000;" onchange="pondCalcTo()"><option value="">الورقة: عامة (من غير اسم)</option><option value="الحاج محمد علاء">الورقة: للحاج محمد علاء</option></select>
               <button type="button" class="admin-btn no-print" onclick="pondCalcPrint()">🖨️ طباعة تصفية الحوض</button>
             </div>
           </div>
@@ -6724,12 +6724,12 @@ function renderReportsTab() {
   };
   function pcInit() { var o = pcSaved(); document.querySelectorAll('.pc-ck').forEach(function (c) { var k = c.id.slice(3); c.checked = !!(k in o ? o[k] : k in PC_DEF ? PC_DEF[k] : 1); }); }
   document.addEventListener('DOMContentLoaded', pcInit); if (document.readyState !== 'loading') pcInit();
-  var _pcCss = '.x{font-size:14px}.x *{line-height:1.45}' +
+  var _pcCss = '.x{font-size:14px;display:flex;flex-direction:column;min-height:270mm}.x *{line-height:1.45}' +
     '.x .top{background:linear-gradient(120deg,#0b3a47,#0f6d7c 70%,#17939b);color:#fff;border-radius:16px;padding:20px 24px;display:flex;justify-content:space-between;align-items:center}' +
     '.x .top small{color:#ffd978;font-size:14px;font-weight:bold;display:block}.x .top h1{margin:2px 0 0;font-size:28px;color:#fff}.x .top .d{font-size:12px;text-align:left;color:#d5eef0}' +
     '.x .who{display:flex;justify-content:space-between;align-items:center;background:#e6f3f4;border:1px solid #b9dcdf;border-radius:14px;padding:12px 20px;margin:14px 0;color:#0b3a47}' +
     '.x .who .p{font-size:26px;font-weight:bold}.x .who .n{font-size:18px;font-weight:bold}.x .who .n small{font-size:12px;font-weight:normal;color:#4b6b72;margin-left:6px}' +
-    '.x .cols{display:flex;gap:14px}.x .c{flex:1;border-radius:14px;overflow:hidden;border:1px solid}.x .c h4{margin:0;padding:11px 16px;color:#fff;font-size:16px}' +
+    '.x .cols{display:flex;gap:14px;flex:none}.x .c{flex:1;border-radius:14px;overflow:hidden;border:1px solid}.x .c h4{margin:0;padding:11px 16px;color:#fff;font-size:16px}' +
     '.x .r{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;gap:10px;border-top:1px solid #ffffff}.x .r b{font-size:16px;white-space:nowrap}.x .r.t{font-weight:bold}.x .r.t b{font-size:18px}' +
     '.x .red{border-color:#efc4be;background:#fdf3f1}.x .red h4{background:#b5402f}.x .red .r{border-color:#f3d6d1}.x .red .t{background:#f9ddd8;color:#8e2a1c}' +
     '.x .blu{border-color:#bcd5e8;background:#f1f7fc}.x .blu h4{background:#1f618d}.x .blu .r{border-color:#d3e4f1}' +
@@ -6738,7 +6738,7 @@ function renderReportsTab() {
     '.x .gold{border:1px solid #e5c765;background:linear-gradient(120deg,#fff6d8,#fdeaaf);border-radius:16px;padding:16px 26px;display:flex;justify-content:space-between;align-items:center;color:#5c4300;font-size:18px;font-weight:bold}.x .gold b{font-size:28px;white-space:nowrap}' +
     '.x .chip{display:inline-block;background:#5c4300;color:#ffe9a6;border-radius:20px;padding:2px 14px;font-size:13px;margin-top:5px;margin-left:6px}' +
     '.x .st{margin-top:14px;border-radius:14px;background:#eceff1;border:1px solid #cfd8dc;padding:13px 22px;display:flex;justify-content:space-between;font-weight:bold;color:#263238;font-size:15px}' +
-    '.x .sg{display:flex;gap:14px;margin-top:26px}.x .sg div{flex:1;border:1px dashed #9fb3ba;border-radius:12px;height:84px;text-align:center;padding-top:9px;color:#4b6b72;font-size:13px}';
+    '.x .sg{display:flex;gap:14px;margin-top:auto;padding-top:26px}.x .sg div{flex:1;border:1px dashed #9fb3ba;border-radius:12px;height:84px;text-align:center;padding-top:9px;color:#4b6b72;font-size:13px}';
   window.pondCalcPrint = function () {
     updateSpecialPondCalc();
     var g = function (id) { return document.getElementById(id); };
@@ -6756,7 +6756,7 @@ function renderReportsTab() {
     var whoN = to ? 'نصيب ' + escapeHtml(to) : 'نصيب الشريك';
     _fpOut('<style>' + _pcCss + '</style><div class="pg"><div class="x">' +
       '<div class="top"><div><small>أولاد حامد للمزارع السمكية</small><h1>تصفية حساب حوض</h1></div><div class="d">التاريخ: ' + new Date().toLocaleDateString('en-GB') + '<br>' + escapeHtml(currentMonthName) + '</div></div>' +
-      '<div class="who"><span class="p">🐟 حوض ' + escapeHtml(pond) + '</span>' + (to ? '<span class="n"><small>السيد /</small>' + escapeHtml(to) + '</span>' : '') + '</div>' +
+      '<div class="who"><span class="p">🐟 حوض ' + escapeHtml(pond) + '</span>' + (to ? '<span class="n">' + escapeHtml(to) + '</span>' : '') + '</div>' +
       (ex || inc ? '<div class="cols">' + ex + inc + '</div>' : '') +
       (pcOn('net_profit') ? '<div class="net ' + (loss ? 'bad' : 'ok') + '"><span>' + (loss ? 'صافي خسارة الحوض' : 'صافي ربح الحوض') + '<small>المبيعات − المصروفات</small></span>' + ltr(loss ? t('net_profit').replace('-', '') : t('net_profit')) + '</div>' : '<div style="height:16px"></div>') +
       (pcOn('partner_share') ? '<div class="gold"><span>' + whoN + (loss ? ' من الخسارة' : ' من الربح') + '<br>' + chips + '</span>' + ltr(shLoss ? share.replace('-', '') : share) + '</div>' : '') +
