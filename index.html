@@ -2439,14 +2439,16 @@ function updateSpecialPondCalc() {
   const pct = Number(normalizeDigits(document.getElementById('spcalc_share_pct').value)) || 0;
   const adj = Number(normalizeDigits(document.getElementById('spcalc_extra_adj').value)) || 0;
 
-  const feedMaint = s.totExpNoFryFromStart, fryCost = s.totFryCostFromStart, totExp = s.totAllExpWithFry;
-  const totSales = s.totSalesValFromStart, totPaid = s.totPaidFromStart;
+  // أرقام صحيحة من غير كسور (عرض بس): بنقرّب البنود الأول والإجماليات تتحسب منها، عشان الجمع يفضل راكب
+  const int = v => Math.sign(v) * Math.round(Math.abs(Number(v) || 0)) || 0;
+  const fryCost = int(s.totFryCostFromStart), totExp = int(s.totAllExpWithFry), feedMaint = totExp - fryCost;
+  const totSales = int(s.totSalesValFromStart), totPaid = int(s.totPaidFromStart);
   const netProfit = totSales - totExp;
-  const partnerShare = ((netProfit * pct) / 100) + adj;
+  const partnerShare = int(((netProfit * pct) / 100) + adj);
   const finalStanding = (totPaid + totSales) - totExp;
 
   document.getElementById('spcalc_owner').textContent = `${pName} (${s.owner})`;
-  document.getElementById('spcalc_boxes').textContent = fmtZero(s.totBoxesFromStart);
+  document.getElementById('spcalc_boxes').textContent = fmtZero(int(s.totBoxesFromStart));
   document.getElementById('spcalc_sales').textContent = fmtZero(totSales);
   document.getElementById('spcalc_paid').textContent = fmtZero(totPaid);
   document.getElementById('spcalc_feed_maint').textContent = fmtZero(feedMaint);
@@ -6750,7 +6752,7 @@ function renderReportsTab() {
     var box = function (cls, title, rows) { return rows ? '<div class="c ' + cls + '"><h4>' + title + '</h4>' + rows + '</div>' : ''; };
     var ex = box('red', '📤 المصروفات', row('feed_maint', 'الأكل والصيانة', t('feed_maint')) + row('fry', 'الزريعة', t('fry')) + row('tot_exp', 'إجمالي المصروفات', t('tot_exp'), 't'));
     var inc = box('blu', '📥 الإيرادات والبيانات', row('sales', 'إجمالي المبيعات', t('sales')) + row('paid', 'مدفوعات الحوض', t('paid')) + row('boxes', 'عدد البوكش', t('boxes')));
-    var chips = (pcOn('pct') ? '<span class="chip">النسبة ' + escapeHtml(pct) + '%</span>' : '') + (pcOn('adj') && adj ? '<span class="chip">تسوية <span dir="ltr">' + fmtZero(adj) + '</span></span>' : '');
+    var chips = (pcOn('pct') ? '<span class="chip">النسبة ' + escapeHtml(pct) + '%</span>' : '') + (pcOn('adj') && adj ? '<span class="chip">تسوية <span dir="ltr">' + fmtZero(Math.round(adj)) + '</span></span>' : '');
     var whoN = to ? 'نصيب ' + escapeHtml(to) : 'نصيب الشريك';
     _fpOut('<style>' + _pcCss + '</style><div class="pg"><div class="x">' +
       '<div class="top"><div><small>أولاد حامد للمزارع السمكية</small><h1>تصفية حساب حوض</h1></div><div class="d">التاريخ: ' + new Date().toLocaleDateString('en-GB') + '<br>' + escapeHtml(currentMonthName) + '</div></div>' +
