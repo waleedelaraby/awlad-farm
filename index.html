@@ -882,7 +882,10 @@ function verifyInternalAction(msg) {
         <div class="box-card">
           <div class="box-header" style="background:#7d6608;">
             <span>🧮 كالكوليتور حساب أرباح وتصفية حوض معين</span>
-            <select id="spec_calc_pond" class="month-select" style="background:#fff;color:#000;" onchange="updateSpecialPondCalc()"></select>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <select id="spec_calc_pond" class="month-select ro-ok" style="background:#fff;color:#000;" onchange="updateSpecialPondCalc()"></select>
+              <button type="button" class="admin-btn" onclick="pondCalcPrint()">🖨️ طباعة تصفية الحوض</button>
+            </div>
           </div>
           <table class="excel-table">
             <tbody>
@@ -904,9 +907,9 @@ function verifyInternalAction(msg) {
               </tr>
               <tr>
                 <td class="label-cell">نسبة الشريك / الممول (%)</td>
-                <td><input type="text" inputmode="decimal" class="cell-input" id="spcalc_share_pct" value="50" oninput="updateSpecialPondCalc()" style="background:#fff9c4;border:1px solid #999;"></td>
+                <td><input type="text" inputmode="decimal" class="cell-input ro-ok" id="spcalc_share_pct" value="50" oninput="updateSpecialPondCalc()" style="background:#fff9c4;border:1px solid #999;"></td>
                 <td class="label-cell">مبلغ تسوية / خصم إضافي</td>
-                <td><input type="text" inputmode="decimal" class="cell-input" id="spcalc_extra_adj" value="0" oninput="updateSpecialPondCalc()" style="background:#fff9c4;border:1px solid #999;"></td>
+                <td><input type="text" inputmode="decimal" class="cell-input ro-ok" id="spcalc_extra_adj" value="0" oninput="updateSpecialPondCalc()" style="background:#fff9c4;border:1px solid #999;"></td>
               </tr>
               <tr class="row-green"><td colspan="2">💰 نصيب الشريك الصافي من ربح الحوض</td><td colspan="2" id="spcalc_partner_share" style="font-size:15px;">0</td></tr>
               <tr class="total-row"><td colspan="2">⚖️ موقف الحوض النهائي (المدفوع + المبيعات - المصروفات)</td><td colspan="2" id="spcalc_final_standing" style="font-size:14px;">0</td></tr>
@@ -6704,6 +6707,25 @@ function renderReportsTab() {
     if (mode === 'each') return _fpOut(Object.keys(all).map(function (n) { return _fpCompanyPage(all, n); }).join(''), 'كشوف الشركات');
   };
 
+  // ---------- طباعة كالكوليتور تصفية الحوض (بيقرا الأرقام الظاهرة على الشاشة زي ما هي، من غير أي حساب جديد) ----------
+  window.pondCalcPrint = function () {
+    updateSpecialPondCalc();
+    var g = function (id) { return document.getElementById(id); };
+    var t = function (id) { return escapeHtml(g(id).textContent); };
+    var pond = g('spec_calc_pond').value || ALL_PONDS_LIST[0];
+    var loss = g('spcalc_net_profit').className === 'status-err';
+    var pct = escapeHtml(normalizeDigits(g('spcalc_share_pct').value) || '0'), adj = Number(normalizeDigits(g('spcalc_extra_adj').value)) || 0;
+    var share = escapeHtml(g('spcalc_partner_share').textContent.split(' ج.م')[0]);
+    var row = function (l, v, c) { return '<tr' + (c ? ' class="' + c + '"' : '') + '><td style="width:60%;text-align:right;padding:9px 12px;font-size:14px;">' + l + '</td><td style="padding:9px;font-size:15px;font-weight:bold;direction:ltr;">' + v + '</td></tr>'; };
+    var big = function (l, v, bad) { return '<div style="border:2px solid ' + (bad ? '#c0392b' : '#117a65') + ';background:' + (bad ? '#fff5f5' : '#f0fdf4') + ';border-radius:8px;padding:12px 16px;margin:12px 0;display:flex;justify-content:space-between;align-items:center;font-size:17px;font-weight:bold;"><span>' + l + '</span><span style="color:' + (bad ? '#c0392b' : '#117a65') + ';font-size:21px;">' + v + '</span></div>'; };
+    _fpOut('<div class="pg">' + _fpHead('تصفية حساب حوض') + '<div class="co">🏊 حوض ' + t('spcalc_owner') + '</div>' +
+      '<h3>المصروفات من أول الدورة</h3><table><tbody>' + row('تكلفة التأكيل والصيانة', t('spcalc_feed_maint')) + row('تكلفة الزريعة', t('spcalc_fry')) + row('إجمالي المصروفات', t('spcalc_tot_exp'), 'tot') + '</tbody></table>' +
+      '<h3>الإيرادات من أول الدورة</h3><table><tbody>' + row('إجمالي مبيعات الحوض', t('spcalc_sales')) + row('مدفوعات صاحب الحوض', t('spcalc_paid')) + row('إجمالي عدد البوكش', t('spcalc_boxes')) + '</tbody></table>' +
+      big(loss ? 'صافي خسارة الحوض (المبيعات − المصروفات)' : 'صافي ربح الحوض (المبيعات − المصروفات)', '<span dir="ltr">' + t('spcalc_net_profit') + '</span>', loss) +
+      '<h3>نصيب الشريك</h3><table><tbody>' + row('نسبة الشريك / الممول', pct + '%') + (adj ? row('تسوية / خصم إضافي', fmtZero(adj)) : '') + row('نصيب الشريك الصافي', share, 'tot') + '</tbody></table>' +
+      '<div class="ft"><div>صاحب الحوض / الشريك</div><div>المراجعة</div><div>الاعتماد</div></div></div>', 'تصفية حوض ' + escapeHtml(pond));
+  };
+
   document.addEventListener('DOMContentLoaded', function () { setTimeout(updateFeedBadge, 50); });
   if (document.readyState !== 'loading') setTimeout(updateFeedBadge, 50);
 })();
@@ -7459,7 +7481,7 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
   window.addEventListener('online', function () { if (S.offline) beat(); });
 
   // ---------------- حراسة القراءة فقط وصلاحيات الأدمن ----------------
-  var RO_OK = /^\s*(switchMainView|switchDay|window\.print|printSinglePageReport|feedRecSelect|gsRun|gsGo|gsClose|agSet|feedPrint|tradeOpenDay|tradeRenderReport|cloud\w+|goToTrade|switchMonth\w*|toggle\w*Filter\w*|renderOutputs\w*|selectPond\w*)\(/;
+  var RO_OK = /^\s*(switchMainView|switchDay|window\.print|printSinglePageReport|feedRecSelect|gsRun|gsGo|gsClose|agSet|feedPrint|pondCalcPrint|tradeOpenDay|tradeRenderReport|cloud\w+|goToTrade|switchMonth\w*|toggle\w*Filter\w*|renderOutputs\w*|selectPond\w*)\(/;
   function roAllowed(el) {
     if (el.closest('#cloudLogin,#cloudAdmin,#cloudBlock,.cloud-ok,.main-tab-btn,.day-btn,.sub-switch-btn,#cloudRoBar,#pwMaskOverlay,#gsOv')) return true;
     var oc = el.getAttribute && el.getAttribute('onclick'); if (oc && RO_OK.test(oc)) return true;
