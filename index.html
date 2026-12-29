@@ -895,6 +895,10 @@ function verifyInternalAction(msg) {
                 <td class="label-cell" style="width:30%;"><input type="checkbox" class="pc-ck ro-ok no-print" id="pc_boxes" checked onclick="pondCalcOpt()" title="يظهر في الطباعة" style="width:18px;height:18px;vertical-align:middle;margin-left:6px;cursor:pointer;">إجمالي عدد البوكش</td><td class="calc-cell" id="spcalc_boxes">0</td>
               </tr>
               <tr>
+                <td class="label-cell"><input type="checkbox" class="pc-ck ro-ok no-print" id="pc_fish" checked onclick="pondCalcOpt()" title="يظهر في الطباعة" style="width:18px;height:18px;vertical-align:middle;margin-left:6px;cursor:pointer;">ناتج الحوض من السمك (كيلو)</td><td class="calc-cell" id="spcalc_fish" style="white-space:normal;line-height:1.6;">-</td>
+                <td class="label-cell"><input type="checkbox" class="pc-ck ro-ok no-print" id="pc_fcr" checked onclick="pondCalcOpt()" title="يظهر في الطباعة" style="width:18px;height:18px;vertical-align:middle;margin-left:6px;cursor:pointer;">كل كيلو سمك استهلك كام كيلو أكل</td><td class="calc-cell" id="spcalc_fcr" style="white-space:normal;">-</td>
+              </tr>
+              <tr>
                 <td class="label-cell"><input type="checkbox" class="pc-ck ro-ok no-print" id="pc_sales" checked onclick="pondCalcOpt()" title="يظهر في الطباعة" style="width:18px;height:18px;vertical-align:middle;margin-left:6px;cursor:pointer;">إجمالي مبيعات الحوض (شامل)</td><td class="calc-cell" id="spcalc_sales" style="color:#1f618d;">0</td>
                 <td class="label-cell"><input type="checkbox" class="pc-ck ro-ok no-print" id="pc_paid" checked onclick="pondCalcOpt()" title="يظهر في الطباعة" style="width:18px;height:18px;vertical-align:middle;margin-left:6px;cursor:pointer;">مدفوعات صاحب الحوض</td><td class="calc-cell" id="spcalc_paid" style="color:#117a65;">0</td>
               </tr>
@@ -2428,6 +2432,29 @@ function editSpecialPersonOldBalance() {
   saveStorage(); renderSpecialAccountsTab();
 }
 
+// ناتج الحوض بالكيلو والأكل بالكيلو (قراءة وعرض بس). سمك اتنقل زريعة لحوض تاني بيتسجل بالعدد مش بالكيلو،
+// بنعرفه لما نفس اليوم والنوع والسعر يكون فيه شراء زريعة بنفس الكمية أو أكتر، فمابيتحسبش وزن
+function pondOutputInfo(pName, s) {
+  const wt = FISH_SALES_GROUPS.map((g, i) => (Number(s.oldSalesWt[i]) || 0) + (Number(s.curSalesWt[i]) || 0));
+  const closed = (LIST_DATA.closedCycles || []).filter(c => c.pond === pName).map(c => rbMonthKey(c.closedMonth));
+  const from = closed.length ? Math.max(...closed) : 0, cur = rbMonthKey(currentMonthName);
+  let moved = 0;
+  Object.keys(monthsArchive).concat(monthsArchive[currentMonthName] ? [] : [currentMonthName]).forEach(m => {
+    const k = rbMonthKey(m);
+    if (m !== currentMonthName && (k >= cur || k <= from)) return;
+    const days = m === currentMonthName ? daysData : (monthsArchive[m] || {}).daysData;
+    Object.values(days || {}).forEach(d => (d.fishSales || []).forEach(f => {
+      const q = Number(f.qty) || 0, p = Number(f.price) || 0, g = mapFishTypeToGroupIndex(f.type);
+      if (f.pond !== pName || !(q > 0) || !(p > 0) || g === -1) return;
+      const fry = (d.fryPurchases || []).reduce((t, r) => t + (r.pond && r.pond !== pName && Number(r.price) === p && mapFishTypeToGroupIndex(r.type) === g ? Number(r.qty) || 0 : 0), 0);
+      if (fry >= q) { wt[g] -= q; moved += q; }
+    }));
+  });
+  const kinds = FISH_SALES_GROUPS.map((g, i) => ({ name: g, kg: Math.round(wt[i]) })).filter(x => x.kg > 0);
+  const kg = kinds.reduce((t, x) => t + x.kg, 0), boxes = Math.round(Number(s.totBoxesFromStart) || 0), feedKg = boxes * (Number(LIST_DATA.boxKg) || 25);
+  return { kinds, kg, moved: Math.round(moved), boxes, feedKg, fcr: kg > 0 && feedKg > 0 && !moved ? Math.round(feedKg / kg * 10) / 10 : 0 };
+}
+
 function updateSpecialPondCalc() {
   const pondSel = document.getElementById('spec_calc_pond');
   if (!pondSel) return;
@@ -2448,7 +2475,10 @@ function updateSpecialPondCalc() {
   const finalStanding = (totPaid + totSales) - totExp;
 
   document.getElementById('spcalc_owner').textContent = `${pName} (${s.owner})`;
-  document.getElementById('spcalc_boxes').textContent = fmtZero(int(s.totBoxesFromStart));
+  const out = pondOutputInfo(pName, s);
+  document.getElementById('spcalc_boxes').textContent = `${fmtZero(out.boxes)} بوكشة = ${fmtZero(out.feedKg)} كيلو`;
+  document.getElementById('spcalc_fish').textContent = (out.kg ? `${fmtZero(out.kg)} كيلو (${out.kinds.map(k => k.name + ' ' + fmtZero(k.kg)).join('، ')})` : 'لسه مفيش سمك مباع') + (out.moved ? ` + ${fmtZero(out.moved)} زريعة اتنقلت لأحواض تانية` : '');
+  document.getElementById('spcalc_fcr').textContent = out.fcr ? `${out.fcr} كيلو أكل` : (out.moved ? 'مش بتتحسب: جزء من السمك اتنقل زريعة' : '-');
   document.getElementById('spcalc_sales').textContent = fmtZero(totSales);
   document.getElementById('spcalc_paid').textContent = fmtZero(totPaid);
   document.getElementById('spcalc_feed_maint').textContent = fmtZero(feedMaint);
@@ -6733,6 +6763,8 @@ function renderReportsTab() {
     '.x .r{display:flex;justify-content:space-between;align-items:center;padding:11px 16px;gap:10px;border-top:1px solid #ffffff}.x .r b{font-size:16px;white-space:nowrap}.x .r.t{font-weight:bold}.x .r.t b{font-size:18px}' +
     '.x .red{border-color:#efc4be;background:#fdf3f1}.x .red h4{background:#b5402f}.x .red .r{border-color:#f3d6d1}.x .red .t{background:#f9ddd8;color:#8e2a1c}' +
     '.x .blu{border-color:#bcd5e8;background:#f1f7fc}.x .blu h4{background:#1f618d}.x .blu .r{border-color:#d3e4f1}' +
+    '.x .fi{margin-top:14px;border:1px solid #a9d8cf;background:#eef9f6;border-radius:14px;overflow:hidden;color:#0b4a40}.x .fh,.x .fc{display:flex;justify-content:space-between;align-items:center;padding:10px 18px;font-weight:bold;font-size:16px}.x .fh b,.x .fc b{font-size:20px}.x .fc{background:#d5efe8}' +
+    '.x .fk{padding:0 16px 10px;display:flex;flex-wrap:wrap;gap:8px}.x .fk span{background:#fff;border:1px solid #a9d8cf;border-radius:20px;padding:3px 14px;font-size:13px}.x .fk b{font-size:14px}' +
     '.x .net{border-radius:16px;color:#fff;padding:20px 26px;margin:16px 0;display:flex;justify-content:space-between;align-items:center;font-size:20px;font-weight:bold}.x .net b{font-size:34px;white-space:nowrap}.x .net small{display:block;font-size:12px;font-weight:normal;opacity:.9}' +
     '.x .ok{background:linear-gradient(120deg,#0e6b47,#1b9a68)}.x .bad{background:linear-gradient(120deg,#8e2a1c,#cc4b37)}' +
     '.x .gold{border:1px solid #e5c765;background:linear-gradient(120deg,#fff6d8,#fdeaaf);border-radius:16px;padding:16px 26px;display:flex;justify-content:space-between;align-items:center;color:#5c4300;font-size:18px;font-weight:bold}.x .gold b{font-size:28px;white-space:nowrap}' +
@@ -6742,22 +6774,26 @@ function renderReportsTab() {
   window.pondCalcPrint = function () {
     updateSpecialPondCalc();
     var g = function (id) { return document.getElementById(id); };
-    var ltr = function (s) { return '<b dir="ltr">' + escapeHtml(s) + '</b>'; };
+    var ltr = function (s) { return '<b dir="' + (/[\u0600-\u06FF]/.test(s) ? 'rtl' : 'ltr') + '">' + escapeHtml(s) + '</b>'; };
     var t = function (id) { return g('spcalc_' + id).textContent; };
-    var pond = g('spec_calc_pond').value || ALL_PONDS_LIST[0], to = g('spcalc_to').value;
+    var pond = g('spec_calc_pond').value || ALL_PONDS_LIST[0], out = pondOutputInfo(pond, computeAllPondsMonthlySummary()[pond]), to = g('spcalc_to').value;
     var loss = g('spcalc_net_profit').className === 'status-err';
     var pct = normalizeDigits(g('spcalc_share_pct').value) || '0', adj = Number(normalizeDigits(g('spcalc_extra_adj').value)) || 0;
     var share = t('partner_share').split(' ج.م')[0], shLoss = loss && share.charAt(0) === '-';
     var row = function (k, l, v, c) { return pcOn(k) ? '<div class="r ' + (c || '') + '"><span>' + l + '</span>' + ltr(v) + '</div>' : ''; };
     var box = function (cls, title, rows) { return rows ? '<div class="c ' + cls + '"><h4>' + title + '</h4>' + rows + '</div>' : ''; };
     var ex = box('red', '📤 المصروفات', row('feed_maint', 'الأكل والصيانة', t('feed_maint')) + row('fry', 'الزريعة', t('fry')) + row('tot_exp', 'إجمالي المصروفات', t('tot_exp'), 't'));
-    var inc = box('blu', '📥 الإيرادات والبيانات', row('sales', 'إجمالي المبيعات', t('sales')) + row('paid', 'مدفوعات الحوض', t('paid')) + row('boxes', 'عدد البوكش', t('boxes')));
+    var inc = box('blu', '📥 الإيرادات والبيانات', row('sales', 'إجمالي المبيعات', t('sales')) + row('paid', 'مدفوعات الحوض', t('paid')) + row('boxes', 'عدد البوكش', fmtZero(out.boxes) + ' بوكشة') + row('boxes', 'وزن الأكل', fmtZero(out.feedKg) + ' كيلو'));
+    var fishOn = pcOn('fish') && (out.kg || out.moved), fcrOn = pcOn('fcr') && out.fcr;
+    var fish = fishOn || fcrOn ? '<div class="fi">' + (fishOn ? '<div class="fh"><span>🐟 ناتج الحوض من السمك</span>' + (out.kg ? ltr(fmtZero(out.kg) + ' كيلو') : '') + '</div><div class="fk">' +
+      out.kinds.map(function (k) { return '<span>' + escapeHtml(k.name) + ' <b>' + fmtZero(k.kg) + '</b></span>'; }).join('') + (out.moved ? '<span>زريعة اتنقلت لأحواض تانية <b>' + fmtZero(out.moved) + '</b></span>' : '') + '</div>' : '') +
+      (fcrOn ? '<div class="fc"><span>كل كيلو سمك استهلك</span>' + ltr(out.fcr + ' كيلو أكل') + '</div>' : '') + '</div>' : '';
     var chips = (pcOn('pct') ? '<span class="chip">النسبة ' + escapeHtml(pct) + '%</span>' : '') + (pcOn('adj') && adj ? '<span class="chip">تسوية <span dir="ltr">' + fmtZero(Math.round(adj)) + '</span></span>' : '');
     var whoN = to ? 'نصيب ' + escapeHtml(to) : 'نصيب الشريك';
     _fpOut('<style>' + _pcCss + '</style><div class="pg"><div class="x">' +
       '<div class="top"><div><small>أولاد حامد للمزارع السمكية</small><h1>تصفية حساب حوض</h1></div><div class="d">التاريخ: ' + new Date().toLocaleDateString('en-GB') + '<br>' + escapeHtml(currentMonthName) + '</div></div>' +
       '<div class="who"><span class="p">🐟 حوض ' + escapeHtml(pond) + '</span>' + (to ? '<span class="n">' + escapeHtml(to) + '</span>' : '') + '</div>' +
-      (ex || inc ? '<div class="cols">' + ex + inc + '</div>' : '') +
+      (ex || inc ? '<div class="cols">' + ex + inc + '</div>' : '') + fish +
       (pcOn('net_profit') ? '<div class="net ' + (loss ? 'bad' : 'ok') + '"><span>' + (loss ? 'صافي خسارة الحوض' : 'صافي ربح الحوض') + '<small>المبيعات − المصروفات</small></span>' + ltr(loss ? t('net_profit').replace('-', '') : t('net_profit')) + '</div>' : '<div style="height:16px"></div>') +
       (pcOn('partner_share') ? '<div class="gold"><span>' + whoN + (loss ? ' من الخسارة' : ' من الربح') + '<br>' + chips + '</span>' + ltr(shLoss ? share.replace('-', '') : share) + '</div>' : '') +
       (pcOn('standing') ? '<div class="st"><span>موقف الحوض النهائي</span><span>' + escapeHtml(t('final_standing')) + '</span></div>' : '') +
