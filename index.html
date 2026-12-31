@@ -8858,6 +8858,71 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
     return r;
   };
 })();
+/* ===== 🔑 مستخدمين البرنامج: تغيير كلمة سر الدخول (للأدمن بس، والسيرفر بيتأكد) ===== */
+(function () {
+  var $ = function (i) { return document.getElementById(i); }, L = [];
+  function C() { return window._cloud; }
+  function E(s) { return escapeHtml(String(s == null ? '' : s)); }
+  var MSG = { admin_only: 'دي صلاحية الأدمن فقط.', no_user: 'الحساب ده مش موجود.', admin_target: 'حساب الأدمن ما يتغيّرش من هنا.', bad_password: 'كلمة السر من 8 لـ 72: حروف إنجليزي وأرقام ورموز، من غير مسافات.', bad_admin_pass: 'باسورد الأدمن غلط.' };
+  function why(e) { return MSG[e.message] || (e.status ? 'حصل خطأ: ' + e.message : 'النت قطع، ومش متأكد إنها اتغيّرت. حدّث القايمة وبص على تاريخ آخر تغيير.'); }
+  function dt(t) { return t ? new Date(t).toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''; }
+  async function draw() {
+    var b = $('puList'); if (!b) return;
+    try { L = await C().rpc('admin_program_users', {}); } catch (e) { b.innerHTML = '<div class="fu-e">' + E(why(e)) + ' <button type="button" class="admin-btn" data-pu="reload">جرّب تاني</button></div>'; return; }
+    b.innerHTML = L.map(function (p) {
+      return '<div class="fu-p"><div><b>' + E(p.name) + '</b>' + (p.editing ? ' <span class="fu-t">ماسك التحرير دلوقتي</span>' : '') + '<small>اسم الدخول: <b dir="ltr">' + E(p.username) + '</b>، آخر دخول: <span dir="ltr">' + (dt(p.last_in) || '-') + '</span>' + (p.changed_at ? '<br>اتغيّرت كلمة السر: <span dir="ltr">' + dt(p.changed_at) + '</span>' : '') + '</small></div><div class="fu-b"><button type="button" class="admin-btn fu-o" data-pu="pass" data-u="' + E(p.username) + '">🔑 تغيير كلمة السر</button></div></div>';
+    }).join('');
+  }
+  function close() { var f = $('puForm'); f.innerHTML = ''; f.style.display = 'none'; }
+  function open(u) {
+    var p = L.filter(function (x) { return x.username === u; })[0], f = $('puForm'); if (!p) return;
+    f.innerHTML = '<h5>🔑 كلمة سر ' + E(p.name) + '</h5>' +
+      '<label>كلمة السر الجديدة (8 على الأقل)<input id="puP1" type="password" autocomplete="new-password" dir="ltr" maxlength="72"></label>' +
+      '<label>اكتبها تاني<input id="puP2" type="password" autocomplete="new-password" dir="ltr" maxlength="72"></label>' +
+      '<label class="pu-s"><input id="puShow" type="checkbox"> اظهر اللي بكتبه</label>' +
+      '<label>باسورد الأدمن للتأكيد<input id="puA" type="password" autocomplete="off" dir="ltr"></label>' +
+      '<div class="pu-n">هتتغيّر في تطبيق التأكيل كمان. وهيخرج من أجهزته خلال ساعة، ويدخل بالجديدة.</div>' +
+      '<div class="fu-b"><button type="button" class="admin-btn fu-g" id="puGo" data-pu="save" data-u="' + E(u) + '">✔ تغيير</button><button type="button" class="admin-btn fu-o" data-pu="close">إلغاء</button></div><div class="fu-m" id="puMsg" role="alert"></div>';
+    f.style.display = 'block'; $('puP1').focus();
+  }
+  async function save(u) {
+    var p = L.filter(function (x) { return x.username === u; })[0], m = $('puMsg'), n = $('puP1').value, g = $('puGo'), a = normalizeDigits($('puA').value.trim());
+    if (!/^[!-~]{8,72}$/.test(n)) { m.textContent = MSG.bad_password; return; }
+    if (n !== $('puP2').value) { m.textContent = 'كلمة السر مش زي بعض في الخانتين.'; return; }
+    if (!a) { m.textContent = 'اكتب باسورد الأدمن.'; return; }
+    var arg = { p_username: u, p_new: n, p_admin_pass: a, p_force: false };
+    g.disabled = true; m.textContent = '';
+    try {
+      var r = await C().rpc('admin_set_login_password', arg);
+      if (r && r.editing) {
+        if (!confirm('⚠️ ' + p.name + ' ماسك التحرير دلوقتي، ولو عنده شغل ما اتحفظش ممكن يضيع.\nكلّمه يحفظ الأول. تكمّل التغيير دلوقتي؟')) { g.disabled = false; return; }
+        arg.p_force = true; r = await C().rpc('admin_set_login_password', arg);
+      }
+      if (!r || r.ok !== true) throw Object.assign(new Error('unknown'), { status: 1 });
+      close(); window.cloudToast('✔ اتغيّرت كلمة سر ' + p.name + '.', 6000); await draw();
+    } catch (e) { m.textContent = why(e); g.disabled = false; }
+  }
+  var css = document.createElement('style');
+  css.textContent = '#puSec .fu-w{padding:0 12px 14px}#puForm{display:none;border:2px solid #0f4c5c;border-radius:8px;padding:12px;margin:10px 0;max-width:430px}#puForm h5{margin:0 0 8px;font-size:15px;color:#0f4c5c}#puForm label{display:block;font-weight:bold;font-size:13px;margin-bottom:9px}#puForm input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;padding:9px;font-size:16px;border:1.5px solid #7f8c8d;border-radius:6px;margin-top:3px}#puForm .pu-s{font-weight:normal;cursor:pointer}#puForm .pu-n{background:#fff6d6;color:#5a4300;border-radius:6px;padding:8px 10px;font-size:12.5px;line-height:1.8;margin-bottom:10px}#puForm .fu-m{color:#c0392b;font-weight:bold;font-size:13px;margin-top:8px;line-height:1.7}';
+  document.head.appendChild(css);
+  var orig = window.cloudAdminOpen; if (typeof orig !== 'function') return;
+  window.cloudAdminOpen = async function () {
+    var r = await orig.apply(this, arguments);
+    try {
+      var cp = document.querySelector('#cloudAdmin .cp'); if (!cp || $('puSec') || !C() || !C().S.isAdmin || cp.children.length < 2) return r;
+      var s = document.createElement('div'); s.id = 'puSec';
+      s.innerHTML = '<h4>👥 مستخدمين البرنامج (كلمة سر الدخول)</h4><div class="fu-w"><div id="puList">جاري التحميل…</div><div id="puForm"></div></div>';
+      s.addEventListener('click', function (e) {
+        var t = e.target.closest('[data-pu]'); if (!t || t.disabled) return; var a = t.dataset.pu;
+        if (a === 'reload') draw(); else if (a === 'pass') open(t.dataset.u); else if (a === 'close') close(); else if (a === 'save') save(t.dataset.u);
+      });
+      s.addEventListener('change', function (e) { if (e.target.id === 'puShow') ['puP1', 'puP2'].forEach(function (i) { $(i).type = e.target.checked ? 'text' : 'password'; }); });
+      s.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && $('puGo') && !$('puGo').disabled) { e.preventDefault(); $('puGo').click(); } });
+      cp.insertBefore(s, cp.children[1] || null); draw();
+    } catch (e) { console.error('program users', e); }
+    return r;
+  };
+})();
 </script>
 </body>
 </html>
