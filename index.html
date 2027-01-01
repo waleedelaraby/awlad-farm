@@ -8281,6 +8281,63 @@ body.cloud-ro .view-section input:not(.ro-ok):not([type=checkbox]),body.cloud-ro
 })();
 
 
+// ================= ترحيب بداية الشهر: شاشة كاملة 10 ثواني، مرة في الشهر لكل مستخدم على الجهاز =================
+(function () {
+  var SECS = 10, DAYS = 5, NAMES = { nasim: 'يا حاج نسيم', waleed: 'يا بشمهندس وليد', abdelrahman: 'يا حاج عبد الرحمن', ahmed: 'يا حاج أحمد' };
+  function newMonth() { // الشهر اللي بتاريخ النهارده، ولازم يكون اتعمل في البرنامج
+    var d = new Date(), k = d.getFullYear() * 100 + d.getMonth() + 1;
+    if (d.getDate() > DAYS) return null;
+    return Object.keys(monthsArchive).concat(currentMonthName).filter(function (m) { return rbMonthKey(m) === k; })[0] || null;
+  }
+  function css() {
+    if (document.getElementById('mwCss')) return;
+    var c = document.createElement('style'); c.id = 'mwCss';
+    c.textContent = '#mWel{position:fixed;inset:0;z-index:100001;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;direction:rtl;padding:24px 20px 20vh;color:#f6efda;background:linear-gradient(180deg,#04222b 0%,#0a3f4c 52%,#0f6070 100%);opacity:0;transition:opacity .5s}#mWel.on{opacity:1}' +
+      '#mWel .mw-moon{width:clamp(64px,9vw,104px);height:clamp(64px,9vw,104px);margin-bottom:clamp(14px,2.6vh,28px)}' +
+      '#mWel h2{font-size:clamp(38px,7.4vw,96px);line-height:1.25;font-weight:bold;color:#ffdf8a;margin:0}' +
+      '#mWel .mw-n{font-size:clamp(25px,4vw,52px);font-weight:bold;margin-top:6px}' +
+      '#mWel .mw-m{font-size:clamp(18px,2.3vw,30px);margin-top:clamp(14px,2.6vh,28px);color:#cfe9e6;text-wrap:balance}#mWel .mw-m b{color:#fff}' +
+      '#mWel .mw-d{font-size:clamp(16px,1.9vw,24px);margin-top:8px;color:#cfe9e6;line-height:1.7}' +
+      '#mWel button{position:relative;z-index:2;margin-top:clamp(20px,4vh,40px);min-width:190px;padding:13px 30px;border:0;border-radius:40px;background:#ffdf8a;color:#04222b;font-size:20px;font-weight:bold;cursor:pointer}#mWel button:focus-visible{outline:3px solid #fff;outline-offset:3px}#mWel button span{display:inline-block;min-width:1.5em;font-variant-numeric:tabular-nums;opacity:.75}' +
+      '#mWel .mw-w{position:absolute;left:0;bottom:0;width:200%;height:20vh;direction:ltr}#mWel .w1{animation:mwave 16s linear infinite}#mWel .w2{animation:mwave 10s linear infinite reverse}@keyframes mwave{to{transform:translateX(-50%)}}' +
+      '@media (prefers-reduced-motion:reduce){#mWel .mw-w{animation:none!important}}@media print{#mWel{display:none!important}}';
+    document.head.appendChild(c);
+  }
+  function wave(cls, color, y, h) {
+    var d = 'M0 ' + y; for (var i = 0; i < 8; i++) d += ' q75 ' + (i % 2 ? h : -h) + ' 150 0';
+    return '<svg class="mw-w ' + cls + '" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true"><path fill="' + color + '" d="' + d + ' V160 H0Z"/></svg>';
+  }
+  function show(user, name, month) {
+    css();
+    var o = document.createElement('div'), left = SECS, t, back = document.activeElement;
+    o.id = 'mWel'; o.className = 'no-print'; o.setAttribute('role', 'dialog'); o.setAttribute('aria-label', 'ترحيب بداية الشهر');
+    o.innerHTML = '<svg class="mw-moon" viewBox="0 0 100 100" aria-hidden="true"><path fill="#ffdf8a" d="M66 8a44 44 0 1 0 26 60A36 36 0 1 1 66 8Z"/></svg>' +
+      '<h2>كل شهر وإنت بخير</h2><div class="mw-n">' + escapeHtml(NAMES[user] || name || '') + '</div>' +
+      '<div class="mw-m">أهلًا بيك في شهر <b>' + escapeHtml(month) + '</b>' + (rbMonthKey(month) % 100 === 1 ? '، وكل سنة وإنت طيب' : '') + '</div>' +
+      '<div class="mw-d">ربنا يجعله شهر خير ورزق على أولاد حامد</div>' +
+      '<button type="button">ابدأ <span>' + SECS + '</span></button>' + wave('w1', 'rgba(255,255,255,.10)', 60, 40) + wave('w2', 'rgba(4,34,43,.55)', 90, 30);
+    function close() {
+      if (!t) return; clearInterval(t); t = 0; document.removeEventListener('keydown', key, true);
+      o.classList.remove('on'); setTimeout(function () { o.remove(); }, 500); try { if (back && back.focus) back.focus(); } catch (e) { }
+    }
+    function key(e) { e.stopPropagation(); if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { e.preventDefault(); close(); } else if (!e.ctrlKey && !e.metaKey && !/^F\d+$/.test(e.key)) e.preventDefault(); }
+    document.body.appendChild(o); document.addEventListener('keydown', key, true);
+    var b = o.querySelector('button'), n = b.querySelector('span'); b.onclick = close;
+    t = setInterval(function () { left--; n.textContent = Math.max(left, 0); if (left <= 0) close(); }, 1000);
+    requestAnimationFrame(function () { o.classList.add('on'); }); b.focus();
+  }
+  var orig = window.cloudBismillah;
+  window.cloudBismillah = function () {
+    var r = typeof orig === 'function' ? orig.apply(this, arguments) : undefined;
+    try {
+      var p = (window._cloudS && window._cloudS.profile) || {}, m = p.username && newMonth(), k = 'month_welcome_' + p.username;
+      if (m && !document.getElementById('mWel') && localStorage.getItem(k) !== m) { localStorage.setItem(k, m); show(p.username, p.display_name, m); }
+    } catch (e) { console.error('month welcome', e); }
+    return r;
+  };
+})();
+
+
 (function () { var _d = window.deleteMonthAdmin; if (typeof _d !== 'function') return; window.deleteMonthAdmin = function () { var n = Object.keys(monthsArchive).length; _d.apply(this, arguments); if (Object.keys(monthsArchive).length !== n) { try { if (window._cloud) window._cloud.saveNow(); } catch (e) { } } }; })();
 </script>
 
